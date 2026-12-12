@@ -1,0 +1,161 @@
+{
+  "city": "Karlsruhe, Germany",
+  "noise_source": "default",
+  "provenance": {
+    "mode": "karlsruhe-public-data",
+    "generated_utc": "2026-12-12T03:49:18Z",
+    "layers": {
+      "lst": "real: {'scene': 'LC09_L2SP_195026_20220809_02_T1', 'datetime': '2022-08-09T10:16:15.896500Z', 'cloud_cover': 0.09, 'valid_share': 0.996}",
+      "tree": "real: {'item': 'ESA_WorldCover_10m_2021_v200_N48E006', 'classes': {'tree cover': 10, 'built-up': 50}}",
+      "built": "real: {'item': 'ESA_WorldCover_10m_2021_v200_N48E006', 'classes': {'tree cover': 10, 'built-up': 50}}",
+      "sensitivity": "real: {'grid_cells_used': 219, 'hexagons_without_census_cell': 138}",
+      "air": "real: Open-Meteo reanalysis grid [49.03339, 8.432709]"
+    },
+    "air": {
+      "year": 2022,
+      "air_tmax_peak_c": 36.7,
+      "days_ge_30c": 31,
+      "tropical_nights": 4,
+      "days": 92,
+      "grid": [
+        49.03339,
+        8.432709
+      ]
+    },
+    "definitions": {
+      "exposure": "percentile rank of the hexagon mean Landsat land surface temperature on one clear summer scene, scaled 0.05 to 0.95",
+      "sensitivity": "composite percentile of Zensus 2022 1 km grid: share aged 65+, share under 18, low average rent (income proxy)",
+      "adaptive_deficit": "0.5 * min(built-up share / 0.7, 1) + 0.5 * (1 - min(tree-cover share / 0.4, 1)), ESA WorldCover classes",
+      "summer_max_c": "hexagon mean Landsat surface temperature in Celsius (a surface, not air, temperature)",
+      "tropical_nights": "city-wide count of nights with minimum 2 m air temperature above 20 C in June to August (Open-Meteo reanalysis)",
+      "tree_canopy_pct": "share of 10 m pixels classed tree cover (not a canopy density)",
+      "impervious_pct": "share of 10 m pixels classed built-up (buildings and roads, not a sealing density)"
+    },
+    "facilities_source": "openstreetmap"
+  },
+  "summary": {
+    "passed": 16,
+    "total": 17,
+    "by_stage": {
+      "data": {
+        "passed": 8,
+        "total": 8
+      },
+      "outcome": {
+        "passed": 8,
+        "total": 8
+      },
+      "relate": {
+        "passed": 0,
+        "total": 1
+      }
+    },
+    "data_improved": true,
+    "scores_improved": true,
+    "graph_agrees": false
+  },
+  "results": [
+    {
+      "stage": "data",
+      "name": "exposure error against truth falls after the survey",
+      "ok": true,
+      "detail": "0.0635 -> 0.0071"
+    },
+    {
+      "stage": "data",
+      "name": "exposure improves for at least 90% of surveyed hexagons",
+      "ok": true,
+      "detail": "100%"
+    },
+    {
+      "stage": "data",
+      "name": "morphology error against truth falls after the survey",
+      "ok": true,
+      "detail": "0.0617 -> 0.0233"
+    },
+    {
+      "stage": "data",
+      "name": "a survey leaves the social layer unchanged (drones cannot measure it)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "stage": "data",
+      "name": "confidence rises for surveyed hexagons",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "stage": "data",
+      "name": "confidence is unchanged for hexagons nobody surveyed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "stage": "data",
+      "name": "map-wide mean confidence increases",
+      "ok": true,
+      "detail": "0.300 -> 0.319"
+    },
+    {
+      "stage": "data",
+      "name": "priority list agrees better with the truth after surveying the top regions (mean of 30 draws)",
+      "ok": true,
+      "detail": "precision@15 0.787 -> 0.827; true top hexagons never surveyed: 3.2"
+    },
+    {
+      "stage": "outcome",
+      "name": "social vulnerability falls in every deployed hexagon",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "stage": "outcome",
+      "name": "social score (100 = best) rises in every deployed hexagon",
+      "ok": true,
+      "detail": "mean 12.5 -> 22.4"
+    },
+    {
+      "stage": "outcome",
+      "name": "readiness deficit falls in every deployed hexagon versus its surveyed value",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "stage": "outcome",
+      "name": "HVI falls in every deployed hexagon versus its surveyed value",
+      "ok": true,
+      "detail": "mean 0.793 -> 0.745; the survey itself raised HVI in 47% of surveyed hexagons"
+    },
+    {
+      "stage": "outcome",
+      "name": "exposure after deployment equals the measured exposure (drones do not cool streets)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "stage": "outcome",
+      "name": "largest relative cut in social vulnerability stays within the assumed maximum",
+      "ok": true,
+      "detail": "0.113 <= 0.15"
+    },
+    {
+      "stage": "outcome",
+      "name": "hexagons nobody surveyed keep their modelled scores exactly",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "stage": "outcome",
+      "name": "more drones give a higher social score with diminishing returns",
+      "ok": true,
+      "detail": "12.5 -> 19.1 -> 22.4 -> 24.0 -> 24.8 -> 25.2"
+    },
+    {
+      "stage": "relate",
+      "name": "relate-db is installed",
+      "ok": false,
+      "detail": "No module named 'relate'"
+    }
+  ]
+}

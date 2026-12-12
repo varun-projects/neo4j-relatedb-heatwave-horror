@@ -1,6 +1,4 @@
 """Fire stations (assumed drone bases) and hospitals (clinics) from OpenStreetMap through the Overpass API."""
-import requests
-
 from .. import config, hexgrid, httpclient
 
 
@@ -13,9 +11,7 @@ def fetch_osm_facilities(bbox, cell_set):
     els, last = None, None
     for url in config.OVERPASS_URLS:           # public servers are sometimes busy; try each in turn
         def go(url=url):
-            r = requests.post(url, data={"data": q}, headers=config.HTTP_HEADERS, timeout=240)
-            r.raise_for_status()
-            return r.json()["elements"]
+            return httpclient.post(url, data={"data": q}, tries=1).json()["elements"]
         try:
             els = httpclient.retry(go, tries=3, wait=8)
             break

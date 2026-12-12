@@ -1,0 +1,248 @@
+{
+ "source": "openstreetmap",
+ "facilities": [
+  {
+   "kind": "drone_base",
+   "name": "Berufsfeuerwehr Karlsruhe Westwache",
+   "h3": "881f853483fffff",
+   "lat": 49.0125874,
+   "lng": 8.3541093,
+   "osm": "way/691974117",
+   "id": "B00"
+  },
+  {
+   "kind": "drone_base",
+   "name": "Feuerwehr M\u00fchlburg",
+   "h3": "881f853483fffff",
+   "lat": 49.010969,
+   "lng": 8.3554878,
+   "osm": "node/280180020",
+   "id": "B01"
+  },
+  {
+   "kind": "drone_base",
+   "name": "Feuerwehr R\u00fcppurr",
+   "h3": "881f852611fffff",
+   "lat": 48.9688474,
+   "lng": 8.3997927,
+   "osm": "way/127252138",
+   "id": "B02"
+  },
+  {
+   "kind": "drone_base",
+   "name": "Feuerwehr Stutensee, Abteilung Blankenloch",
+   "h3": "881faac841fffff",
+   "lat": 49.0643137,
+   "lng": 8.4746295,
+   "osm": "way/221022067",
+   "id": "B03"
+  },
+  {
+   "kind": "drone_base",
+   "name": "Feuerwehrger\u00e4tehaus Bulach",
+   "h3": "881f852659fffff",
+   "lat": 48.9887849,
+   "lng": 8.3789366,
+   "osm": "way/127968284",
+   "id": "B04"
+  },
+  {
+   "kind": "drone_base",
+   "name": "Feuerwehrger\u00e4tehaus Daxlanden",
+   "h3": "881f8534a9fffff",
+   "lat": 49.0052647,
+   "lng": 8.3225432,
+   "osm": "way/122478997",
+   "id": "B05"
+  },
+  {
+   "kind": "drone_base",
+   "name": "Feuerwehrger\u00e4tehaus Durlach",
+   "h3": "881faac9edfffff",
+   "lat": 48.9970481,
+   "lng": 8.4725898,
+   "osm": "way/28024932",
+   "id": "B06"
+  },
+  {
+   "kind": "drone_base",
+   "name": "Feuerwehrger\u00e4tehaus Hagsfeld",
+   "h3": "881faac82dfffff",
+   "lat": 49.0302495,
+   "lng": 8.4600882,
+   "osm": "way/219490495",
+   "id": "B07"
+  },
+  {
+   "kind": "drone_base",
+   "name": "Feuerwehrger\u00e4tehaus Knielingen",
+   "h3": "881f8534c3fffff",
+   "lat": 49.0314556,
+   "lng": 8.3383718,
+   "osm": "way/129659290",
+   "id": "B08"
+  },
+  {
+   "kind": "drone_base",
+   "name": "Feuerwehrger\u00e4tehaus R\u00fcppurr",
+   "h3": "881f852611fffff",
+   "lat": 48.9689637,
+   "lng": 8.399501,
+   "osm": "way/127252183",
+   "id": "B09"
+  },
+  {
+   "kind": "drone_base",
+   "name": "Feuerwehrger\u00e4tehaus Wolfartsweier",
+   "h3": "881f8526ddfffff",
+   "lat": 48.9746119,
+   "lng": 8.4530189,
+   "osm": "node/280172403",
+   "id": "B10"
+  },
+  {
+   "kind": "drone_base",
+   "name": "Feuerwehrhaus Aue",
+   "h3": "881faac933fffff",
+   "lat": 48.9895057,
+   "lng": 8.4592696,
+   "osm": "node/280173140",
+   "id": "B11"
+  },
+  {
+   "kind": "drone_base",
+   "name": "Freiwillige Feuerwehr Eggenstein-Leopoldshafen Abt.  Eggenstein",
+   "h3": "881faacb43fffff",
+   "lat": 49.074182,
+   "lng": 8.4015051,
+   "osm": "way/1154590443",
+   "id": "B12"
+  },
+  {
+   "kind": "drone_base",
+   "name": "Freiwillige Feuerwehr Gr\u00f6tzingen",
+   "h3": "881faac9c7fffff",
+   "lat": 49.0092419,
+   "lng": 8.4950415,
+   "osm": "way/1231714590",
+   "id": "B13"
+  },
+  {
+   "kind": "drone_base",
+   "name": "Freiwillige Feuerwehr Gr\u00fcnwinkel",
+   "h3": "881f8534bdfffff",
+   "lat": 49.0038258,
+   "lng": 8.3539962,
+   "osm": "way/1528826737",
+   "id": "B14"
+  },
+  {
+   "kind": "drone_base",
+   "name": "Freiwillige Feuerwehr Hohenwettersbach",
+   "h3": "881f852699fffff",
+   "lat": 48.9653461,
+   "lng": 8.4776304,
+   "osm": "way/98775707",
+   "id": "B15"
+  },
+  {
+   "kind": "drone_base",
+   "name": "Freiwillige Feuerwehr Neureut",
+   "h3": "881faacb67fffff",
+   "lat": 49.0488653,
+   "lng": 8.3765155,
+   "osm": "way/1311336717",
+   "id": "B16"
+  },
+  {
+   "kind": "drone_base",
+   "name": "Hauptfeuerwache Karlsruhe",
+   "h3": "881faac905fffff",
+   "lat": 49.0009467,
+   "lng": 8.4255678,
+   "osm": "way/617823007",
+   "id": "B17"
+  },
+  {
+   "kind": "clinic",
+   "name": "Augenklinik OP-Zentrum",
+   "h3": "881f85261bfffff",
+   "lat": 48.971135,
+   "lng": 8.4087624,
+   "osm": "node/11038180156",
+   "id": "C18"
+  },
+  {
+   "kind": "clinic",
+   "name": "Klinik f\u00fcr Kinder- und Jugendpsychiatrie, Psychosomatik und Psychotherapie",
+   "h3": "881f853497fffff",
+   "lat": 49.0120252,
+   "lng": 8.3800276,
+   "osm": "way/333176884",
+   "id": "C19"
+  },
+  {
+   "kind": "clinic",
+   "name": "Klinik f\u00fcr Psychiatrie und psychotherapeutische Medizin",
+   "h3": "881f853497fffff",
+   "lat": 49.0118897,
+   "lng": 8.3803361,
+   "osm": "way/85397544",
+   "id": "C20"
+  },
+  {
+   "kind": "clinic",
+   "name": "St\u00e4dtisches Klinikum",
+   "h3": "881f853491fffff",
+   "lat": 49.0154826,
+   "lng": 8.374507,
+   "osm": "relation/12011069",
+   "id": "C21"
+  },
+  {
+   "kind": "clinic",
+   "name": "Tagesklinik f\u00fcr Allgemeinpsychiatrie",
+   "h3": "881faac96dfffff",
+   "lat": 49.002266,
+   "lng": 8.3872469,
+   "osm": "node/14071236058",
+   "id": "C22"
+  },
+  {
+   "kind": "clinic",
+   "name": "ViDia Christliche Kliniken Standort Diakonissenstra\u00dfe",
+   "h3": "881f85261bfffff",
+   "lat": 48.9710573,
+   "lng": 8.4106271,
+   "osm": "way/1000264730",
+   "id": "C23"
+  },
+  {
+   "kind": "clinic",
+   "name": "ViDia Christliche Kliniken Standort Edgar-von-Gierke-Stra\u00dfe",
+   "h3": "881f8534b3fffff",
+   "lat": 49.0013801,
+   "lng": 8.3784097,
+   "osm": "way/430660511",
+   "id": "C24"
+  },
+  {
+   "kind": "clinic",
+   "name": "ViDia Christliche Kliniken Standort Steinh\u00e4userstra\u00dfe",
+   "h3": "881f8534b3fffff",
+   "lat": 48.9999115,
+   "lng": 8.378984,
+   "osm": "way/157370171",
+   "id": "C25"
+  },
+  {
+   "kind": "clinic",
+   "name": "ViDia Christliche Kliniken Standort S\u00fcdendstra\u00dfe",
+   "h3": "881faac965fffff",
+   "lat": 48.9992211,
+   "lng": 8.3892653,
+   "osm": "way/144452650",
+   "id": "C26"
+  }
+ ]
+}

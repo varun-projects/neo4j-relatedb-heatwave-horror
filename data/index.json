@@ -1,0 +1,23 @@
+{
+  "cities": {
+    "karlsruhe": {
+      "slug": "karlsruhe",
+      "label": "Karlsruhe, Germany",
+      "bbox": [
+        8.26613,
+        48.92304,
+        8.54268,
+        49.09451
+      ],
+      "timezone": "Europe/Berlin",
+      "resolutions": [
+        8
+      ],
+      "cells": {
+        "8": 331
+      },
+      "generated_utc": "2026-12-12T03:49:18Z"
+    }
+  },
+  "generated_utc": "2026-12-12T03:49:18Z"
+}
