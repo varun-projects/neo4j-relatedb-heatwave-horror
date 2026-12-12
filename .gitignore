@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.vercel/
+data/fmi_cache/
+# Commit data/*.json, data/*.json.gz and public/ (the deployment needs them). The Relate store is a local artefact:
+data/*.rl

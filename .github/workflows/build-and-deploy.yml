@@ -1,0 +1,35 @@
+# Build data/ and public/ from the public sources, run the tests, then deploy to Vercel.
+# Run it by hand: GitHub > Actions > build-and-deploy > Run workflow.
+# Needs repository secrets VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID (see DEPLOY_VERCEL.md, option B).
+# This workflow lives in .github/workflows only if this folder is the root of its own repository.
+name: build-and-deploy
+on:
+  workflow_dispatch:
+    inputs:
+      rebuild:
+        description: "Download the data again"
+        type: boolean
+        default: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install build dependencies
+        run: pip install -r requirements-build.txt
+      - name: Build data and the map
+        run: python -m frankenstein_hvi all ${{ inputs.rebuild && '--rebuild' || '' }}
+        # `check` exits 1 if any check fails; the report still lands in public/report.json
+        continue-on-error: true
+      - name: Tests
+        run: python -m pytest -q
+      - name: Deploy to Vercel (production)
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: npx vercel@latest deploy --prod --yes --token "$VERCEL_TOKEN"

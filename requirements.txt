@@ -1,0 +1,4 @@
+# Runtime dependencies installed by Vercel for the API function. Keep this identical to [project].dependencies in pyproject.toml.
+fastapi>=0.115
+numpy>=1.26
+relate-db>=1.1.0

@@ -1,0 +1,10 @@
+# Everything needed on your machine to download data, build data/ and public/, run tests and serve locally.
+-r requirements.txt
+h3>=4.0
+requests>=2.31
+pandas>=2.0
+uvicorn>=0.30
+pytest>=8.0
+httpx>=0.27
+# optional, for `simulate --fmi` (calibrate drone noise from the real FMI flights):
+# netCDF4>=1.6

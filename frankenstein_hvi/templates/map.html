@@ -1,0 +1,1581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+  <script src="https://unpkg.com/deck.gl@9.0.16/dist.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #080b10;
+      --panel: rgba(13, 18, 28, 0.95);
+      --card: rgba(255, 255, 255, 0.045);
+      --border: rgba(126, 231, 135, 0.28);
+      --border-subtle: rgba(255, 255, 255, 0.12);
+      --text: #f0f6fc;
+      --muted: #9ca3af;
+      --volt: #7ee787;
+      --amber: #f2cc60;
+      --crimson: #ff5c5c;
+      --cyan: #58a6ff;
+      --purple: #c084fc;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 780px; overflow: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    #app-wrap { position: relative; width: 100%; height: 780px; overflow: hidden; }
+    #map { position: absolute; inset: 0; }
+    .topbar {
+      position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 20;
+      display: flex; align-items: center; gap: 6px; padding: 7px 12px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+      backdrop-filter: blur(12px); font-size: 12px; white-space: nowrap;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.55);
+    }
+    .brand { font-weight: 800; color: var(--volt); letter-spacing: 0.3px; margin-right: 4px; }
+    .btn {
+      background: rgba(255,255,255,0.07); color: var(--text); border: 1px solid var(--border-subtle);
+      padding: 5px 9px; border-radius: 6px; font-size: 11.5px; font-weight: 600; cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn:hover { border-color: var(--volt); color: var(--volt); }
+    .btn.active { background: rgba(126,231,135,0.2); border-color: var(--volt); color: var(--volt); }
+    .btn.active-amber { background: rgba(242,204,96,0.2); border-color: var(--amber); color: var(--amber); }
+    .btn.active-crimson { background: rgba(255,92,92,0.2); border-color: var(--crimson); color: var(--crimson); }
+    .btn.active-cyan { background: rgba(88,166,255,0.2); border-color: var(--cyan); color: var(--cyan); }
+    .btn.btn-pdf { background: rgba(192,132,252,0.2); border-color: var(--purple); color: #e9d5ff; }
+    .btn.btn-pdf:hover { background: rgba(192,132,252,0.32); border-color: #e9d5ff; color: #ffffff; }
+    .budget-strip {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+      background: rgba(192,132,252,0.08); border: 1px solid rgba(192,132,252,0.32);
+      border-radius: 8px; padding: 7px 9px;
+    }
+    .budget-item-l { font-size: 9px; color: #d8b4fe; text-transform: uppercase; letter-spacing: 0.4px; }
+    .budget-item-v { font-family: monospace; font-size: 13px; font-weight: 800; color: #ffffff; margin-top: 2px; }
+
+    .sidebar {
+      position: absolute; top: 58px; left: 10px; bottom: 10px; width: 276px; z-index: 15;
+      display: flex; flex-direction: column; gap: 11px; padding: 13px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      backdrop-filter: blur(12px); overflow-y: auto;
+      transition: transform 0.22s ease, opacity 0.22s ease;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.5);
+    }
+    .sidebar.collapsed { transform: translateX(-300px); opacity: 0; pointer-events: none; }
+    .sidebar-reopen {
+      position: absolute; top: 58px; left: 10px; z-index: 16;
+      background: var(--panel); border: 1px solid var(--border); color: var(--volt);
+      padding: 7px 11px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer;
+      backdrop-filter: blur(10px); display: none;
+    }
+    .sidebar-reopen.visible { display: inline-flex; align-items: center; gap: 5px; }
+
+    .inspector {
+      position: absolute; top: 58px; right: 10px; bottom: 10px; width: 344px; z-index: 15;
+      display: flex; flex-direction: column; gap: 10px;
+      padding: 14px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      backdrop-filter: blur(12px); overflow-y: auto;
+      transition: transform 0.2s ease, opacity 0.2s ease;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.5);
+    }
+    .inspector.hidden { transform: translateX(370px); opacity: 0; pointer-events: none; }
+
+    .sec-title { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.75px; color: var(--muted); margin: 0 0 6px; font-weight: 700; }
+    select { width: 100%; background: #0d1117; color: var(--text); border: 1px solid var(--border-subtle); border-radius: 7px; padding: 7px 9px; font-size: 12.5px; font-weight: 500; }
+    .slider-row { margin-bottom: 9px; }
+    .slider-head { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 3px; font-weight: 500; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    input[type="range"] { width: 100%; accent-color: var(--volt); cursor: pointer; }
+    .preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .preset-btn {
+      background: rgba(255,255,255,0.06); color: var(--text); border: 1px solid var(--border-subtle);
+      padding: 6px 8px; border-radius: 7px; font-size: 11px; font-weight: 600; cursor: pointer;
+      text-align: left; line-height: 1.25;
+    }
+    .preset-btn:hover { border-color: var(--volt); color: var(--volt); background: rgba(126,231,135,0.08); }
+    .preset-sub { display: block; font-size: 9.5px; color: var(--muted); font-weight: 400; margin-top: 1px; }
+
+    .rank-list { display: flex; flex-direction: column; gap: 5px; overflow-y: auto; flex: 1; }
+    .rank-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 6px 8px; border-radius: 7px; background: var(--card);
+      border: 1px solid var(--border-subtle); cursor: pointer; font-size: 11.5px;
+    }
+    .rank-item:hover { border-color: var(--volt); background: rgba(126,231,135,0.08); }
+    .rank-item.selected { border-color: #ffffff; background: rgba(255,255,255,0.1); }
+    .score-pill { font-family: monospace; font-weight: 700; padding: 2px 6px; border-radius: 5px; background: rgba(255,92,92,0.18); color: #ff7b72; font-size: 11px; }
+    .delta-badge { font-family: monospace; font-size: 10px; font-weight: 700; padding: 2px 5px; border-radius: 4px; min-width: 36px; text-align: center; }
+    .delta-up { background: rgba(255,92,92,0.2); color: #ff7b72; }
+    .delta-down { background: rgba(88,166,255,0.2); color: #79c0ff; }
+    .delta-flat { background: rgba(255,255,255,0.06); color: var(--muted); }
+
+    .dept-banner {
+      display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 9px;
+      border: 1px solid var(--border-subtle); background: rgba(255,255,255,0.04);
+    }
+    .dept-icon-circle {
+      width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center; font-size: 17px;
+      border: 2px solid var(--volt); background: #0d1117;
+    }
+    .dept-name { font-size: 12.5px; font-weight: 700; color: var(--text); line-height: 1.25; }
+    .dept-role { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+
+    .attr-bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; margin: 4px 0; background: #161b22; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+    .kpi { background: var(--card); border: 1px solid var(--border-subtle); border-radius: 7px; padding: 7px 9px; }
+    .kpi-l { font-size: 9.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+    .kpi-v { font-family: monospace; font-size: 13.5px; font-weight: 700; margin-top: 2px; color: var(--text); }
+
+    .tab-row { display: flex; gap: 5px; }
+    .tab-btn {
+      flex: 1; padding: 6px 6px; font-size: 11px; font-weight: 700; border-radius: 7px;
+      background: rgba(255,255,255,0.05); color: var(--muted); border: 1px solid var(--border-subtle);
+      cursor: pointer; text-align: center;
+    }
+    .tab-btn.active { background: rgba(126,231,135,0.16); color: var(--volt); border-color: var(--volt); }
+
+    .playbook-card {
+      background: var(--card); border: 1px solid var(--border-subtle);
+      border-radius: 9px; padding: 10px 11px; font-size: 12px; line-height: 1.5;
+    }
+    .playbook-card.emergency { border-left: 3px solid var(--crimson); }
+    .playbook-card.equity { border-left: 3px solid var(--cyan); }
+    .card-hdr { font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 7px; display: flex; align-items: center; gap: 6px; }
+    .sub-block { margin-bottom: 8px; }
+    .sub-block:last-child { margin-bottom: 0; }
+    .sub-label { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 3px; }
+    .action-list { margin: 0; padding-left: 16px; color: #dbe4ee; font-size: 11.5px; line-height: 1.48; }
+    .action-list li { margin-bottom: 4px; }
+    .action-list li:last-child { margin-bottom: 0; }
+
+    .bottom-bar {
+      position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 15;
+      display: flex; align-items: center; gap: 12px; flex-wrap: nowrap;
+      background: var(--panel); border: 1px solid var(--border-subtle); border-radius: 9px;
+      padding: 6px 13px; font-size: 11px; color: var(--muted);
+      backdrop-filter: blur(12px); white-space: nowrap;
+    }
+    .legend-group { display: flex; align-items: center; gap: 7px; }
+    .grad { width: 110px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #2b8cbe, #7ee787, #f2cc60, #ff5c5c); }
+    .grad.delta { background: linear-gradient(90deg, #38a6ff, #465262, #ff5c5c); }
+    .dept-key { display: flex; align-items: center; gap: 9px; border-left: 1px solid var(--border-subtle); padding-left: 11px; color: var(--text); font-size: 10.5px; }
+    .dept-key span { display: inline-flex; align-items: center; gap: 4px; }
+
+    .hover-tooltip {
+      position: absolute; z-index: 30; pointer-events: none;
+      background: rgba(10, 14, 22, 0.97); border: 1px solid var(--border);
+      border-radius: 9px; padding: 8px 11px; font-size: 11.5px; line-height: 1.48;
+      box-shadow: 0 10px 26px rgba(0,0,0,0.6); min-width: 205px;
+    }
+    .hover-tooltip.hidden { display: none; }
+
+    .btn.btn-drone { background: rgba(88,166,255,0.2); border-color: var(--cyan); color: #bfdbfe; }
+    .btn.btn-drone:hover { background: rgba(88,166,255,0.34); color: #ffffff; border-color: #bfdbfe; }
+    .btn.btn-health { background: rgba(126,231,135,0.2); border-color: var(--volt); color: #bbf7d0; }
+    .btn.btn-health:hover { background: rgba(126,231,135,0.34); color: #ffffff; }
+    .btn[disabled] { opacity: 0.4; cursor: not-allowed; }
+    .drone-box { display: flex; flex-direction: column; gap: 6px; }
+    .drone-row { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
+    .drone-row select { background: rgba(255,255,255,0.07); color: var(--text); border: 1px solid var(--border-subtle);
+      border-radius: 6px; padding: 3px 6px; font-size: 11px; }
+    .drone-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    .drone-kpi { background: var(--card); border: 1px solid var(--border-subtle); border-radius: 7px; padding: 5px 7px; }
+    .drone-kpi .l { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.3px; }
+    .drone-kpi .v { font-family: monospace; font-size: 12px; font-weight: 800; margin-top: 1px; }
+    .drone-log { font-family: monospace; font-size: 9.5px; color: var(--muted); max-height: 86px; overflow-y: auto;
+      border-top: 1px dashed var(--border-subtle); padding-top: 4px; line-height: 1.35; }
+    .cmp-table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+    .cmp-table th { text-align: left; color: var(--muted); font-weight: 600; padding: 2px 3px; }
+    .cmp-table td { padding: 2px 3px; border-top: 1px solid var(--border-subtle); font-family: monospace; }
+    .good { color: var(--volt); } .bad { color: var(--crimson); } .neutral { color: var(--text); }
+    .status-chip { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 700;
+      border: 1px solid var(--border-subtle); }
+  </style>
+</head>
+<body>
+<div id="app-wrap">
+  <div id="map"></div>
+  <div id="hover-tooltip" class="hover-tooltip hidden"></div>
+
+  <div class="topbar">
+    <span class="brand">⚡ FRANKENSTEIN HVI</span>
+    <span id="compute-ms" class="mono" style="color:var(--muted); font-size:10.5px;">0 ms</span>
+    <button class="btn active" id="btn-3d" onclick="toggle3D()">3D: ON</button>
+    <button class="btn active-cyan" id="btn-icons" onclick="toggleDeptIcons()">Dept Icons: ON</button>
+    <button class="btn" id="btn-delta" onclick="toggleDeltaMode()">Delta Mode: OFF</button>
+    <button class="btn" id="btn-top15" onclick="toggleTop15()">Top 15%: OFF</button>
+    <button class="btn" onclick="exportCSV()">CSV</button>
+    <button class="btn btn-pdf" onclick="exportMiniPDF()">📄 PDF Plan</button>
+
+    <button class="btn btn-drone" onclick="requestDroneDataTopRegions()" title="City officials request drone data for the top-ranked regions">🚁 Request Drone Data</button>
+    <button class="btn btn-health" onclick="deployHealthDrones()" title="Send healthcare drones to surveyed regions">🏥 Health Drones</button>
+    <button class="btn" id="btn-fac" onclick="toggleFacilities()" title="Show drone bases (fire stations) and clinics (hospitals), from OpenStreetMap when available">Bases &amp; Clinics: OFF</button>
+  </div>
+
+  <button id="sidebar-reopen" class="sidebar-reopen" onclick="toggleSidebar()">▶ Controls</button>
+
+  <aside id="sidebar" class="sidebar">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <div class="sec-title" style="margin:0;">1. Study Area &amp; H3 Grid</div>
+      <button class="btn" style="padding:2px 7px; font-size:10.5px;" onclick="toggleSidebar()" title="Collapse sidebar">◀ Hide</button>
+    </div>
+    <select id="dataset-select"></select>
+
+    <div>
+      <div class="sec-title">2. Policy Weight Sliders</div>
+      <div class="slider-row">
+        <div class="slider-head"><span>🔥 Climate Exposure</span><span id="val-exp" class="mono">34%</span></div>
+        <input type="range" id="slide-exp" min="0" max="100" value="34" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span>🏥 Social Vulnerability (SVI)</span><span id="val-sens" class="mono">33%</span></div>
+        <input type="range" id="slide-sens" min="0" max="100" value="33" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span>🌳 Urban Morphology</span><span id="val-adap" class="mono">33%</span></div>
+        <input type="range" id="slide-adap" min="0" max="100" value="33" />
+      </div>
+    </div>
+
+    <div>
+      <div class="sec-title">3. Policy Mode Presets</div>
+      <div class="preset-grid">
+        <button class="preset-btn" onclick="applyPreset(34,33,33)">⚖️ Balanced<span class="preset-sub">Baseline (34/33/33)</span></button>
+        <button class="preset-btn" onclick="applyPreset(80,10,10)">🚨 Heatwave<span class="preset-sub">Emergency (80/10/10)</span></button>
+        <button class="preset-btn" onclick="applyPreset(10,80,10)">🏥 Equity Plan<span class="preset-sub">Long-Term SVI (10/80/10)</span></button>
+        <button class="preset-btn" onclick="applyPreset(10,10,80)">🌳 Canopy Fix<span class="preset-sub">Infra/Cooling (10/10/80)</span></button>
+      </div>
+    </div>
+
+
+    <div id="drone-panel" class="drone-box">
+      <div class="sec-title">5. 🚁 City Drone Programme</div>
+      <div class="drone-row"><span>Acting as</span>
+        <select id="role-select" onchange="onRoleChange()"></select>
+      </div>
+      <div class="drone-row"><span>Top regions to cover</span>
+        <select id="drone-n"><option>5</option><option selected>10</option><option>15</option><option>20</option></select>
+      </div>
+      <button class="btn btn-drone" onclick="requestDroneDataTopRegions()">🚁 City officials: request drone data (top regions)</button>
+      <button class="btn btn-health" onclick="deployHealthDrones()">🏥 Deploy healthcare drones to surveyed hexagons</button>
+      <button class="btn" onclick="resetDroneData()">↺ Reset drone data</button>
+      <div id="drone-kpis" class="drone-kpis"></div>
+      <div id="drone-log" class="drone-log"></div>
+      <div style="font-size:9.5px; color:var(--muted); line-height:1.35;">
+        Survey values are simulated. Health-drone effects are scenario assumptions set in the notebook, not measured results.
+      </div>
+    </div>
+    <div style="flex:1; display:flex; flex-direction:column; min-height:165px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+        <div class="sec-title" style="margin:0;">4. Top Hotspots (Click to Fly)</div>
+        <span style="font-size:10px; color:var(--muted);">vs Balanced</span>
+      </div>
+      <div id="rank-list" class="rank-list"></div>
+    </div>
+  </aside>
+
+  <aside id="inspector" class="inspector hidden">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <div class="sec-title" style="margin:0;">Neighborhood Action Playbook</div>
+      <div style="display:flex; gap:4px;">
+        <button class="btn" style="padding:2px 7px; font-size:10.5px;" onclick="flyToSelected()">◎ Fly</button>
+        <button class="btn" style="padding:2px 7px; font-size:10.5px;" onclick="closeInspector()">✕</button>
+      </div>
+    </div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+      <span id="insp-h3" class="mono" style="font-size:11.5px; color:var(--muted);">—</span>
+      <div style="display:flex; align-items:center; gap:5px;">
+        <span id="insp-delta" class="delta-badge delta-flat">—</span>
+        <span id="insp-rank" class="score-pill">Rank #1</span>
+      </div>
+    </div>
+
+    <!-- Lead Department Assignment Banner -->
+    <div id="dept-banner" class="dept-banner">
+      <div id="dept-icon" class="dept-icon-circle">🔥</div>
+      <div>
+        <div id="dept-name" class="dept-name">Fire &amp; Emergency Mgmt</div>
+        <div id="dept-role" class="dept-role">Lead Agency — Dominant Climate Exposure</div>
+      </div>
+    </div>
+
+    <!-- Additive Attribution Share -->
+    <div>
+      <div class="attr-bar">
+        <div id="bar-exp" style="background:var(--crimson); width:34%;"></div>
+        <div id="bar-sens" style="background:var(--amber); width:33%;"></div>
+        <div id="bar-adap" style="background:var(--volt); width:33%;"></div>
+      </div>
+      <div style="display:flex; justify-content:space-between; font-size:10.5px; color:var(--muted); margin-top:3px;">
+        <span>🔥 Climate <b id="pct-exp" style="color:var(--text)">34</b>%</span>
+        <span>🏥 SVI <b id="pct-sens" style="color:var(--text)">33</b>%</span>
+        <span>🌳 Morph <b id="pct-adap" style="color:var(--text)">33</b>%</span>
+      </div>
+    </div>
+
+    <!-- Local Metrics -->
+    <div class="kpi-grid">
+      <div class="kpi"><div class="kpi-l">Surface Temp (LST) / Nights</div><div class="kpi-v" id="m-temp">—</div></div>
+      <div class="kpi"><div class="kpi-l">SVI Percentile</div><div class="kpi-v" id="m-svi">—</div></div>
+      <div class="kpi"><div class="kpi-l">Tree Canopy</div><div class="kpi-v" id="m-canopy">—</div></div>
+      <div class="kpi"><div class="kpi-l">Impervious Cover</div><div class="kpi-v" id="m-imperv">—</div></div>
+    </div>
+
+    <!-- Live Hex-Level Budget Estimate -->
+    <div class="budget-strip">
+      <div>
+        <div class="budget-item-l">🚨 Est. Emergency Ops (Yr 1)</div>
+        <div class="budget-item-v" id="b-emerg">—</div>
+      </div>
+      <div>
+        <div class="budget-item-l">🏗️ Est. Capital Equity (1–5 Yr)</div>
+        <div class="budget-item-v" id="b-cap">—</div>
+      </div>
+    </div>
+
+
+    <!-- Drone data for this hexagon -->
+    <div class="playbook-card" id="card-drone" style="border-color: rgba(88,166,255,0.45);">
+      <div class="card-hdr" style="color:var(--cyan); display:flex; justify-content:space-between; align-items:center;">
+        <span>🚁 Drone Data &amp; Healthcare Drones</span><span id="drone-status-chip" class="status-chip">not surveyed</span>
+      </div>
+      <table class="cmp-table" id="drone-cmp"></table>
+      <div style="display:flex; gap:6px; margin-top:7px;">
+        <button class="btn btn-drone" id="btn-drone-hex" onclick="requestDroneDataSelected()">🚁 Request drone data</button>
+        <button class="btn btn-health" id="btn-health-hex" onclick="deployHealthDronesSelected()">🏥 Deploy health drones</button>
+      </div>
+      <div id="drone-cost" style="font-size:10px; color:var(--muted); margin-top:5px;"></div>
+      <div id="drone-logistics" style="font-size:10px; color:var(--muted); margin-top:3px;"></div>
+      <div id="drone-existing" style="font-size:10px; color:var(--cyan); margin-top:3px;"></div>
+    </div>
+    <!-- Playbook View Filter Tabs -->
+    <div class="tab-row">
+      <button class="tab-btn active" id="tab-all" onclick="setPlaybookTab('all')">📋 Full Playbook</button>
+      <button class="tab-btn" id="tab-emerg" onclick="setPlaybookTab('emerg')">🚨 Emergency</button>
+      <button class="tab-btn" id="tab-equity" onclick="setPlaybookTab('equity')">🏗️ Long-Term</button>
+    </div>
+
+    <!-- Emergency Heatwave Response (City Officials + Residents) -->
+    <div id="card-emerg" class="playbook-card emergency">
+      <div class="card-hdr" style="color:#ff7b72;">🚨 Emergency Heatwave Response</div>
+      <div class="sub-block">
+        <div class="sub-label" style="color:var(--amber);">🏛️ For City Officials</div>
+        <ul id="emerg-officials" class="action-list"></ul>
+      </div>
+      <div class="sub-block">
+        <div class="sub-label" style="color:var(--volt);">🏠 For Residents</div>
+        <ul id="emerg-residents" class="action-list"></ul>
+      </div>
+    </div>
+
+    <!-- Long-Term Equity & Planning Suggestions -->
+    <div id="card-equity" class="playbook-card equity">
+      <div class="card-hdr" style="color:var(--cyan);">🏗️ Long-Term Equity &amp; Planning</div>
+      <div id="equity-badge" style="font-size:10.5px; color:var(--muted); margin-bottom:6px;"></div>
+      <ul id="equity-list" class="action-list"></ul>
+    </div>
+  </aside>
+
+  <div class="bottom-bar">
+    <div class="legend-group">
+      <span id="legend-label" style="color:var(--text); font-weight:700;">HVI</span>
+      <span id="legend-min" class="mono">0.00</span>
+      <div id="legend-grad" class="grad"></div>
+      <span id="legend-max" class="mono">1.00</span>
+    </div>
+    <div class="dept-key">
+      <span><b style="color:#ff5c5c;">🔥</b> Fire &amp; EMS</span>
+      <span><b style="color:#f2cc60;">✚</b> Health &amp; Social</span>
+      <span><b style="color:#7ee787;">🌳</b> Public Works</span>
+    </div>
+  </div>
+</div>
+
+<script>
+  const DATASETS = __DATA_PAYLOAD__;
+
+  // Department definitions mapped to dominant risk pillar
+  const DEPT_META = {
+    climate: {
+      key: 'climate',
+      emoji: '🚒',
+      shortIcon: '🔥',
+      name: 'Fire & Emergency Mgmt',
+      shortName: 'Fire & EMS',
+      color: '#ff5c5c',
+      role: 'Lead Agency — Heatwave & Cooling Dispatch'
+    },
+    svi: {
+      key: 'svi',
+      emoji: '🏥',
+      shortIcon: '✚',
+      name: 'Health & Social Services',
+      shortName: 'Health & SVI',
+      color: '#f2cc60',
+      role: 'Lead Agency — Equity, LIHEAP & Wellness Checks'
+    },
+    morph: {
+      key: 'morph',
+      emoji: '🌳',
+      shortIcon: '🌳',
+      name: 'Public Works & Forestry',
+      shortName: 'Public Works',
+      color: '#7ee787',
+      role: 'Lead Agency — Cool Roofs & Urban Canopy'
+    }
+  };
+
+  // Build crisp, zero-CORS vector sprite sheet (384x128) for Deck.gl IconLayer
+  function createDepartmentIconAtlas() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 384;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+
+    function drawBadgeBase(cx, cy, strokeColor) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, 50, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(11, 15, 23, 0.94)';
+      ctx.fill();
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = strokeColor;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 1. Climate -> Fire & Emergency Mgmt (Red badge + stylized flame) at x=0..128
+    drawBadgeBase(64, 64, '#ff5c5c');
+    ctx.save();
+    ctx.fillStyle = '#ff6b6b';
+    ctx.beginPath();
+    ctx.moveTo(64, 28);
+    ctx.bezierCurveTo(86, 50, 92, 72, 82, 88);
+    ctx.bezierCurveTo(75, 97, 53, 97, 46, 88);
+    ctx.bezierCurveTo(36, 72, 44, 52, 56, 44);
+    ctx.bezierCurveTo(54, 54, 60, 58, 60, 58);
+    ctx.bezierCurveTo(58, 45, 64, 34, 64, 28);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ffd166';
+    ctx.beginPath();
+    ctx.moveTo(64, 56);
+    ctx.bezierCurveTo(74, 66, 76, 80, 64, 88);
+    ctx.bezierCurveTo(52, 80, 54, 66, 64, 56);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // 2. SVI -> Health & Social Services (Amber badge + crisp medical cross) at x=128..256
+    drawBadgeBase(192, 64, '#f2cc60');
+    ctx.save();
+    ctx.fillStyle = '#f2cc60';
+    ctx.fillRect(181, 34, 22, 60);
+    ctx.fillRect(162, 53, 60, 22);
+    ctx.restore();
+
+    // 3. Morphology -> Public Works & Forestry (Green badge + stylized tree) at x=256..384
+    drawBadgeBase(320, 64, '#7ee787');
+    ctx.save();
+    ctx.fillStyle = '#a3714b';
+    ctx.fillRect(314, 74, 12, 22);
+    ctx.fillStyle = '#7ee787';
+    ctx.beginPath();
+    ctx.moveTo(320, 28);
+    ctx.lineTo(348, 62);
+    ctx.lineTo(292, 62);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(320, 44);
+    ctx.lineTo(352, 78);
+    ctx.lineTo(288, 78);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    return canvas.toDataURL('image/png');
+  }
+
+  const DEPT_ICON_ATLAS = createDepartmentIconAtlas();
+  const DEPT_ICON_MAPPING = {
+    climate: { x: 0,   y: 0, width: 128, height: 128, mask: false },
+    svi:     { x: 128, y: 0, width: 128, height: 128, mask: false },
+    morph:   { x: 256, y: 0, width: 128, height: 128, mask: false }
+  };
+
+  // Precompute Balanced (34/33/33) baseline ranks for Rank-Shift Delta comparison
+  const BASELINE_RANKS = {};
+  Object.entries(DATASETS).forEach(([key, ds]) => {
+    const ranked = ds.cells.map(c => ({
+      h3: c.h3,
+      hvi: 0.34 * c.exposure + 0.33 * c.sensitivity + 0.33 * c.adaptive_deficit
+    })).sort((a, b) => b.hvi - a.hvi);
+    const map = {};
+    ranked.forEach((item, idx) => { map[item.h3] = idx + 1; });
+    BASELINE_RANKS[key] = map;
+  });
+
+  let activeKey = Object.keys(DATASETS)[0];
+  let scoredCells = [];
+  let selectedH3 = null;
+  let render3D = true;
+  let showDeptIcons = true;
+  let deltaMode = false;
+  let top15Only = false;
+  let sidebarCollapsed = false;
+  let playbookTab = 'all';
+  let renderVersion = 0;
+
+  const initBounds = DATASETS[activeKey].bbox;
+  const deckgl = new deck.DeckGL({
+    container: 'map',
+    mapStyle: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
+    initialViewState: {
+      longitude: (initBounds[0] + initBounds[2]) / 2,
+      latitude: (initBounds[1] + initBounds[3]) / 2,
+      zoom: 11.4, minZoom: 9, maxZoom: 16, pitch: 42, bearing: 0
+    },
+    controller: true,
+    layers: []
+  });
+
+  function formatDelta(delta) {
+    if (delta > 0) return { text: `▲ +${delta}`, cls: 'delta-up' };
+    if (delta < 0) return { text: `▼ ${delta}`, cls: 'delta-down' };
+    return { text: '—', cls: 'delta-flat' };
+  }
+
+  function getLeadDept(attr) {
+    if (attr.exp >= attr.sens && attr.exp >= attr.adap) return DEPT_META.climate;
+    if (attr.sens >= attr.exp && attr.sens >= attr.adap) return DEPT_META.svi;
+    return DEPT_META.morph;
+  }
+
+  function hviToColor(v, minV, maxV, alpha) {
+    const t = Math.max(0, Math.min(1, (v - minV) / Math.max(maxV - minV, 0.05)));
+    const stops = [[43, 140, 190], [126, 231, 135], [242, 204, 96], [255, 92, 92]];
+    const scaled = t * (stops.length - 1);
+    const i = Math.min(Math.floor(scaled), stops.length - 2);
+    const f = scaled - i;
+    const c0 = stops[i], c1 = stops[i + 1];
+    return [
+      Math.round(c0[0] + (c1[0] - c0[0]) * f),
+      Math.round(c0[1] + (c1[1] - c0[1]) * f),
+      Math.round(c0[2] + (c1[2] - c0[2]) * f),
+      alpha
+    ];
+  }
+
+  function deltaToColor(delta, maxAbs, alpha) {
+    const norm = maxAbs > 0 ? Math.max(-1, Math.min(1, delta / maxAbs)) : 0;
+    const mid = [70, 82, 98];
+    if (norm >= 0) {
+      const hi = [255, 92, 92];
+      return [
+        Math.round(mid[0] + (hi[0] - mid[0]) * norm),
+        Math.round(mid[1] + (hi[1] - mid[1]) * norm),
+        Math.round(mid[2] + (hi[2] - mid[2]) * norm),
+        alpha
+      ];
+    } else {
+      const lo = [56, 166, 255];
+      const f = -norm;
+      return [
+        Math.round(mid[0] + (lo[0] - mid[0]) * f),
+        Math.round(mid[1] + (lo[1] - mid[1]) * f),
+        Math.round(mid[2] + (lo[2] - mid[2]) * f),
+        alpha
+      ];
+    }
+  }
+
+  function flyToCell(cell) {
+    if (!cell || !cell.center) return;
+    const targetZoom = DATASETS[activeKey].res === 8 ? 13.0 : 13.8;
+    const viewProps = {
+      longitude: cell.center[0],
+      latitude: cell.center[1],
+      zoom: targetZoom,
+      pitch: render3D ? 48 : 0,
+      bearing: 10,
+      transitionDuration: 600,
+      _ts: Date.now()
+    };
+    if (deck.FlyToInterpolator) {
+      viewProps.transitionInterpolator = new deck.FlyToInterpolator();
+    }
+    deckgl.setProps({ initialViewState: viewProps });
+  }
+
+  function flyToSelected() {
+    if (!selectedH3) return;
+    const c = scoredCells.find(x => x.h3 === selectedH3);
+    if (c) flyToCell(c);
+  }
+
+  function updateTooltip(info) {
+    const tip = document.getElementById('hover-tooltip');
+    if (!info || !info.object) {
+      tip.classList.add('hidden');
+      return;
+    }
+    const c = info.object;
+    const dFmt = formatDelta(c.rankDelta);
+    tip.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:3px;">
+        <b style="color:var(--crimson)">Rank #${c.rank}</b>
+        <span class="delta-badge ${dFmt.cls}">${dFmt.text}</span>
+      </div>
+      <div class="mono" style="font-size:10px; color:var(--muted); margin-bottom:4px;">${c.h3}</div>
+      <div>HVI Score: <b class="mono" style="color:var(--volt)">${c.hvi.toFixed(3)}</b></div>
+      <div>Lead Dept: <b style="color:${c.dept.color}">${c.dept.shortIcon} ${c.dept.name}</b></div>
+    `;
+    const wrap = document.getElementById('app-wrap');
+    const maxX = wrap.clientWidth - 220;
+    const maxY = wrap.clientHeight - 115;
+    tip.style.left = `${Math.min(info.x + 14, maxX)}px`;
+    tip.style.top = `${Math.min(info.y + 14, maxY)}px`;
+    tip.classList.remove('hidden');
+  }
+
+  function fmtUSD(val) {
+    if (val >= 1_000_000) return `$${(val / 1_000_000).toFixed(2)}M`;
+    if (val >= 1_000) return `$${Math.round(val / 1_000).toLocaleString()}k`;
+    return `$${Math.round(val).toLocaleString()}`;
+  }
+
+  function estimateHexBudget(c, res) {
+    // H3 Res 8 ≈ 0.74 km², Res 9 ≈ 0.105 km² (scale capital footprint by resolution)
+    const areaScale = res === 9 ? 0.25 : 1.0;
+    const m = c.metrics || {};
+    const temp = m.summer_max_c ?? 34.0;
+    const nights = m.tropical_nights ?? 15;
+    const svi = m.svi_percentile ?? 50;
+    const canopy = m.tree_canopy_pct ?? 20;
+    const imperv = m.impervious_pct ?? 55;
+
+    // 1. Fire & EMS (Mobile cooling buses, extended cooling centers, EMS heat standby)
+    const fireEms = Math.round((12000 + nights * 650 + Math.max(0, temp - 32) * 2800) * (c.dept.key === 'climate' ? 1.25 : 0.85));
+
+    // 2. Health & Social Services (LIHEAP utility vouchers, senior wellness checks, cooling transit passes)
+    const healthSocial = Math.round((8000 + svi * 380) * areaScale * (c.dept.key === 'svi' ? 1.3 : 0.9));
+
+    // 3. Public Works & Forestry (1-5 yr capital: street trees to 30% canopy + cool roofs + permeable paving)
+    const canopyGap = Math.max(0, 30 - canopy);
+    const estTrees = Math.round(canopyGap * 12 * areaScale);
+    const treeCost = estTrees * 650;
+    const surfaceCost = Math.round(Math.max(0, imperv - 40) * 2400 * areaScale);
+    const publicWorks = Math.round((treeCost + surfaceCost) * (c.dept.key === 'morph' ? 1.2 : 1.0));
+
+    const emergencyTotal = fireEms + healthSocial;
+    const capitalTotal = publicWorks;
+    return {
+      fireEms,
+      healthSocial,
+      publicWorks,
+      estTrees,
+      emergencyTotal,
+      capitalTotal,
+      total: emergencyTotal + capitalTotal
+    };
+  }
+
+  function exportMiniPDF() {
+    if (!scoredCells.length) return;
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+      alert("jsPDF library did not load (offline or blocked CDN). Please check your network connection.");
+      return;
+    }
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'letter' });
+    const ds = DATASETS[activeKey];
+    const wE = parseFloat(document.getElementById('slide-exp').value);
+    const wS = parseFloat(document.getElementById('slide-sens').value);
+    const wA = parseFloat(document.getElementById('slide-adap').value);
+    const wSum = Math.max(wE + wS + wA, 1);
+    const nE = Math.round((wE / wSum) * 100);
+    const nS = Math.round((wS / wSum) * 100);
+    const nA = 100 - nE - nS;
+
+    const topN = Math.min(10, scoredCells.length);
+    const priorityCells = scoredCells.slice(0, topN);
+    const totals = { fireEms: 0, healthSocial: 0, publicWorks: 0, emergencyTotal: 0, capitalTotal: 0, total: 0, trees: 0 };
+    const deptCounts = { climate: 0, svi: 0, morph: 0 };
+
+    priorityCells.forEach(c => {
+      const b = c.budget;
+      totals.fireEms += b.fireEms;
+      totals.healthSocial += b.healthSocial;
+      totals.publicWorks += b.publicWorks;
+      totals.emergencyTotal += b.emergencyTotal;
+      totals.capitalTotal += b.capitalTotal;
+      totals.total += b.total;
+      totals.trees += b.estTrees;
+      deptCounts[c.dept.key] += 1;
+    });
+
+    const avgHvi = (priorityCells.reduce((s, c) => s + c.hvi, 0) / topN).toFixed(3);
+    const dateStr = new Date().toISOString().slice(0, 10);
+
+    // ==================== PAGE 1: EXECUTIVE SUMMARY & BUDGET ====================
+    // Dark Header Banner
+    doc.setFillColor(13, 18, 28);
+    doc.rect(0, 0, 612, 84, 'F');
+    doc.setFillColor(126, 231, 135);
+    doc.rect(0, 81, 612, 3, 'F');
+
+    doc.setTextColor(126, 231, 135);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(16);
+    doc.text('FRANKENSTEIN HVI — MINI ACTION PLAN & BUDGET BRIEF', 36, 36);
+
+    doc.setTextColor(220, 228, 238);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9.5);
+    doc.text(`Study Area: ${ds.label}   |   Scope: Top ${topN} Priority Hexagons   |   Generated: ${dateStr}`, 36, 54);
+    doc.text(`Active Policy Weights: Climate ${nE}%  •  Social Vulnerability (SVI) ${nS}%  •  Urban Morphology ${nA}%`, 36, 69);
+
+    // 4 KPI Summary Boxes
+    const kpis = [
+      { label: `TOTAL EST. BUDGET (TOP ${topN})`, val: fmtUSD(totals.total), sub: 'Emergency + 1-5 Yr Capital', color: [30, 41, 59] },
+      { label: 'EMERGENCY OPS (YR 1)', val: fmtUSD(totals.emergencyTotal), sub: 'Fire/EMS + Health/LIHEAP', color: [153, 27, 27] },
+      { label: 'CAPITAL EQUITY (1-5 YR)', val: fmtUSD(totals.capitalTotal), sub: `~${totals.trees.toLocaleString()} trees + cool roofs`, color: [22, 101, 52] },
+      { label: 'AVG PRIORITY HVI', val: avgHvi, sub: `${scoredCells.length} total H3 cells`, color: [30, 58, 138] }
+    ];
+    kpis.forEach((k, i) => {
+      const x = 36 + i * 138;
+      doc.setFillColor(246, 248, 250);
+      doc.setDrawColor(210, 218, 226);
+      doc.roundedRect(x, 98, 130, 54, 5, 5, 'FD');
+      doc.setFillColor(...k.color);
+      doc.rect(x, 98, 4, 54, 'F');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7);
+      doc.setTextColor(90, 100, 115);
+      doc.text(k.label, x + 10, 112);
+      doc.setFontSize(14);
+      doc.setTextColor(15, 23, 42);
+      doc.text(k.val, x + 10, 131);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      doc.setTextColor(100, 116, 139);
+      doc.text(k.sub, x + 10, 144);
+    });
+
+    // Department Budget Allocation Section
+    let y = 174;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(15, 23, 42);
+    doc.text('1. Department Budget Allocation (Top ' + topN + ' Hotspots)', 36, y);
+    y += 12;
+
+    const deptRows = [
+      { name: 'Fire & Emergency Mgmt (Climate)', hexes: deptCounts.climate, cost: totals.fireEms, scope: 'Mobile cooling buses, EMS standby, extended cooling hours', rgb: [220, 38, 38] },
+      { name: 'Health & Social Services (SVI)', hexes: deptCounts.svi, cost: totals.healthSocial, scope: 'LIHEAP utility aid, senior wellness checks, transit passes', rgb: [217, 119, 6] },
+      { name: 'Public Works & Forestry (Morphology)', hexes: deptCounts.morph, cost: totals.publicWorks, scope: `~${totals.trees.toLocaleString()} street trees (to 30% canopy), cool roofs, bioswales`, rgb: [22, 163, 74] }
+    ];
+
+    // Table Header
+    doc.setFillColor(235, 240, 246);
+    doc.rect(36, y, 540, 18, 'F');
+    doc.setFontSize(8);
+    doc.setTextColor(51, 65, 85);
+    doc.text('Department (Lead Pillar)', 42, y + 12);
+    doc.text('Lead Hexes', 218, y + 12);
+    doc.text('Primary Scope', 274, y + 12);
+    doc.text('Est. Budget', 515, y + 12);
+    y += 18;
+
+    doc.setFont('helvetica', 'normal');
+    deptRows.forEach((r, idx) => {
+      if (idx % 2 === 1) {
+        doc.setFillColor(250, 251, 253);
+        doc.rect(36, y, 540, 20, 'F');
+      }
+      const share = totals.total > 0 ? Math.round((r.cost / totals.total) * 100) : 0;
+      doc.setFillColor(...r.rgb);
+      doc.circle(44, y + 10, 3, 'F');
+      doc.setTextColor(15, 23, 42);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.2);
+      doc.text(r.name, 52, y + 13);
+      doc.setFont('helvetica', 'normal');
+      doc.text(`${r.hexes} of ${topN}`, 226, y + 13);
+      doc.setTextColor(71, 85, 105);
+      doc.text(r.scope, 274, y + 13);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(15, 23, 42);
+      doc.text(`${fmtUSD(r.cost)} (${share}%)`, 506, y + 13);
+      y += 20;
+    });
+
+    // Top 10 Priority Hotspots Table
+    y += 22;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(15, 23, 42);
+    doc.text(`2. Top ${topN} Priority Neighborhoods (H3 Hexagons)`, 36, y);
+    y += 12;
+
+    doc.setFillColor(235, 240, 246);
+    doc.rect(36, y, 540, 18, 'F');
+    doc.setFontSize(7.8);
+    doc.setTextColor(51, 65, 85);
+    doc.text('#', 42, y + 12);
+    doc.text('Δ Bal', 62, y + 12);
+    doc.text('H3 Index', 96, y + 12);
+    doc.text('HVI', 194, y + 12);
+    doc.text('Lead Dept', 234, y + 12);
+    doc.text('Peak°C', 322, y + 12);
+    doc.text('SVI%', 362, y + 12);
+    doc.text('Canopy%', 398, y + 12);
+    doc.text('Emerg Yr1', 450, y + 12);
+    doc.text('Capital 5Y', 515, y + 12);
+    y += 18;
+
+    priorityCells.forEach((c, idx) => {
+      if (idx % 2 === 1) {
+        doc.setFillColor(250, 251, 253);
+        doc.rect(36, y, 540, 18, 'F');
+      }
+      const dTxt = c.rankDelta > 0 ? `+${c.rankDelta}` : (c.rankDelta < 0 ? `${c.rankDelta}` : '0');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.8);
+      doc.setTextColor(185, 28, 28);
+      doc.text(`${c.rank}`, 42, y + 12);
+
+      doc.setTextColor(c.rankDelta > 0 ? 185 : (c.rankDelta < 0 ? 37 : 100), c.rankDelta > 0 ? 28 : (c.rankDelta < 0 ? 99 : 116), c.rankDelta > 0 ? 28 : (c.rankDelta < 0 ? 235 : 139));
+      doc.text(dTxt, 64, y + 12);
+
+      doc.setFont('courier', 'normal');
+      doc.setTextColor(30, 41, 59);
+      doc.text(c.h3, 96, y + 12);
+
+      doc.setFont('helvetica', 'bold');
+      doc.text(c.hvi.toFixed(3), 194, y + 12);
+
+      doc.setFont('helvetica', 'normal');
+      doc.text(c.dept.shortName, 234, y + 12);
+      doc.text(`${c.metrics.summer_max_c ?? '-'}°C`, 322, y + 12);
+      doc.text(`${c.metrics.svi_percentile ?? '-'}%`, 362, y + 12);
+      doc.text(`${c.metrics.tree_canopy_pct ?? '-'}%`, 398, y + 12);
+      doc.text(fmtUSD(c.budget.emergencyTotal), 450, y + 12);
+      doc.setFont('helvetica', 'bold');
+      doc.text(fmtUSD(c.budget.capitalTotal), 515, y + 12);
+      y += 18;
+    });
+
+    // Footer Page 1
+    doc.setFont('helvetica', 'italic');
+    doc.setFontSize(7.5);
+    doc.setTextColor(120, 130, 145);
+    doc.text('Budget Model Assumptions: Planning-level estimates based on H3 hex area (Res 8 ≈ 0.74 km², Res 9 ≈ 0.105 km²), $650/street tree installed toward 30% canopy,', 36, 754);
+    doc.text('municipal cool-roof/paving benchmarks, and per-season mobile cooling & LIHEAP outreach rates. Page 1 of 2.', 36, 765);
+
+    // ==================== PAGE 2: DUAL-TRACK ACTION PLAYBOOK ====================
+    doc.addPage();
+    const focusCell = scoredCells.find(x => x.h3 === selectedH3) || scoredCells[0];
+    const pb = buildPlaybooks(focusCell);
+    const stripTags = s => s.replace(/<[^>]+>/g, '');
+
+    doc.setFillColor(13, 18, 28);
+    doc.rect(0, 0, 612, 64, 'F');
+    doc.setFillColor(88, 166, 255);
+    doc.rect(0, 61, 612, 3, 'F');
+    doc.setTextColor(240, 246, 252);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(14);
+    doc.text('3. ACTION PLAYBOOK — EMERGENCY RESPONSE & LONG-TERM EQUITY', 36, 30);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.setTextColor(180, 198, 218);
+    doc.text(`Spotlight Neighborhood: H3 ${focusCell.h3} (Rank #${focusCell.rank}, HVI ${focusCell.hvi.toFixed(3)})   |   Lead Dept: ${focusCell.dept.name}`, 36, 48);
+
+    y = 84;
+    // Spotlight metrics summary box
+    doc.setFillColor(246, 248, 250);
+    doc.setDrawColor(210, 218, 226);
+    doc.roundedRect(36, y, 540, 44, 5, 5, 'FD');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text(`Attribution Share:  Climate ${focusCell.attr.exp}%   |   Social Vulnerability (SVI) ${focusCell.attr.sens}%   |   Morphology ${focusCell.attr.adap}%`, 48, y + 17);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(71, 85, 105);
+    doc.text(`Local Metrics: Peak ${focusCell.metrics.summer_max_c ?? '-'}°C, ${focusCell.metrics.tropical_nights ?? '-'} tropical nights, SVI ${focusCell.metrics.svi_percentile ?? '-'}%, Canopy ${focusCell.metrics.tree_canopy_pct ?? '-'}%, Impervious ${focusCell.metrics.impervious_pct ?? '-'}%  |  Hex Est: ${fmtUSD(focusCell.budget.total)}`, 48, y + 33);
+    y += 64;
+
+    function drawBulletSection(title, items, accentRgb) {
+      doc.setFillColor(...accentRgb);
+      doc.rect(36, y - 10, 4, 15, 'F');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(11);
+      doc.setTextColor(15, 23, 42);
+      doc.text(title, 46, y + 1);
+      y += 16;
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9.2);
+      doc.setTextColor(30, 41, 59);
+      items.forEach(item => {
+        const clean = '•  ' + stripTags(item);
+        const wrapped = doc.splitTextToSize(clean, 524);
+        doc.text(wrapped, 46, y);
+        y += wrapped.length * 13 + 5;
+      });
+      y += 10;
+    }
+
+    drawBulletSection('A. Emergency Heatwave Response — For City Officials', pb.officials, [220, 38, 38]);
+    drawBulletSection('B. Emergency Heatwave Response — For Residents', pb.residents, [22, 163, 74]);
+    drawBulletSection('C. Long-Term Equity & Capital Planning Suggestions (1-5 Years)', pb.equity, [37, 99, 235]);
+
+    doc.setFont('helvetica', 'italic');
+    doc.setFontSize(7.5);
+    doc.setTextColor(120, 130, 145);
+    doc.text(`Generated directly in-browser from Frankenstein HVI (${ds.label}, weights ${nE}/${nS}/${nA}). Page 2 of 2.`, 36, 765);
+
+    doc.save(`Frankenstein_HVI_Plan_${activeKey}_w${nE}-${nS}-${nA}.pdf`);
+  }
+
+  function buildPlaybooks(c) {
+    const m = c.metrics || {};
+    const temp = m.summer_max_c ?? 34.0;
+    const nights = m.tropical_nights ?? 15;
+    const svi = m.svi_percentile ?? 50;
+    const canopy = m.tree_canopy_pct ?? 20;
+    const imperv = m.impervious_pct ?? 55;
+
+    // 1. Emergency Heatwave Response — City Officials
+    const officials = [];
+    if (c.dept.key === 'climate' || temp >= 35.0) {
+      officials.push(`<b>Fire/EMS Dispatch:</b> Pre-stage mobile cooling buses & EMS heat-stroke units before 1:00 PM (peak ${temp}°C, ${nights} tropical nights/yr).`);
+    } else {
+      officials.push(`<b>Emergency Mgmt:</b> Keep nearest municipal cooling center open past 9:00 PM due to ${nights} warm tropical nights.`);
+    }
+    if (c.dept.key === 'svi' || svi >= 65) {
+      officials.push(`<b>Health & Social Services:</b> Trigger door-to-door wellness checks for seniors & medical-baseline households (SVI ${svi}%), plus free transit rides to cooling hubs.`);
+    } else {
+      officials.push(`<b>Public Alerts:</b> Issue multilingual SMS heat advisories and coordinate check-ins with local clinics & shelters.`);
+    }
+    if (c.dept.key === 'morph' || canopy < 20) {
+      officials.push(`<b>Public Works Ops:</b> Deploy temporary pop-up shade canopies, hydration stations, and misting zones along exposed bus stops (${imperv}% impervious cover).`);
+    }
+
+    // 2. Emergency Heatwave Response — Residents
+    const residents = [
+      `<b>Peak Heat Window (12–6 PM):</b> Stay in air-conditioned spaces; if home lacks AC, visit the nearest free city cooling center or library.`,
+      `<b>Hydration & Night Cooling:</b> Drink water regularly even before feeling thirsty; because overnight temps stay elevated (${nights} tropical nights), use fans with cool damp cloths or sleep on lower floors.`
+    ];
+    if (svi >= 60) {
+      residents.push(`<b>Utility & Neighbor Aid:</b> Apply for emergency <b>LIHEAP</b> cooling bill assistance (call 211) to prevent AC shutoffs, and check on elderly or homebound neighbors twice daily.`);
+    } else {
+      residents.push(`<b>Outdoor & Neighbor Safety:</b> Shift exercise/outdoor work before 9 AM, never leave children or pets in parked cars, and check on older neighbors.`);
+    }
+
+    // 3. Long-Term Equity & Planning Suggestions
+    const equity = [];
+    if (svi >= 65 || c.rankDelta >= 5) {
+      equity.push(`<b>Equitable Capital Priority:</b> Flag this hexagon for Justice40 / municipal equity grants—high demographic sensitivity (SVI ${svi}%) amplifies long-term health risk.`);
+    } else {
+      equity.push(`<b>Preventive Resilience Zoning:</b> Incorporate cool-surface requirements into new permits and neighborhood redevelopment plans.`);
+    }
+    if (canopy < 22 || c.dept.key === 'morph') {
+      equity.push(`<b>Urban Forestry Target:</b> Expand street-tree canopy from <b>${canopy}%</b> toward a 30%+ shade benchmark along residential corridors and school walksheds.`);
+    }
+    if (imperv >= 55) {
+      equity.push(`<b>Cool Surfaces & Permeability:</b> Retrofit dark rooftops with high-albedo cool coatings and replace <b>${imperv}%</b> impervious asphalt lots with permeable paving & bioswales.`);
+    }
+    equity.push(`<b>Permanent Resilience Hubs:</b> Co-locate solar + battery-backed neighborhood resilience centers with renter heat-pump & home weatherization subsidies.`);
+
+    return { officials, residents, equity };
+  }
+
+  function setPlaybookTab(tab) {
+    playbookTab = tab;
+    document.getElementById('tab-all').classList.toggle('active', tab === 'all');
+    document.getElementById('tab-emerg').classList.toggle('active', tab === 'emerg');
+    document.getElementById('tab-equity').classList.toggle('active', tab === 'equity');
+    document.getElementById('card-emerg').style.display = (tab === 'all' || tab === 'emerg') ? 'block' : 'none';
+    document.getElementById('card-equity').style.display = (tab === 'all' || tab === 'equity') ? 'block' : 'none';
+  }
+
+  function recomputeAndRender() {
+    const t0 = performance.now();
+    const rawExp = parseFloat(document.getElementById('slide-exp').value);
+    const rawSens = parseFloat(document.getElementById('slide-sens').value);
+    const rawAdap = parseFloat(document.getElementById('slide-adap').value);
+    const total = Math.max(rawExp + rawSens + rawAdap, 1e-9);
+    const wExp = rawExp / total, wSens = rawSens / total, wAdap = rawAdap / total;
+
+    const cells = DATASETS[activeKey].cells;
+    const baseMap = BASELINE_RANKS[activeKey];
+
+    scoredCells = cells.map(c => {
+      const eff = effectiveFor(c);
+      const cExp = wExp * eff.e;
+      const cSens = wSens * eff.s;
+      const cAdap = wAdap * eff.a;
+      const hvi = cExp + cSens + cAdap;
+      const denom = hvi > 1e-9 ? hvi : 1.0;
+      const attr = {
+        exp: Math.round((cExp / denom) * 1000) / 10,
+        sens: Math.round((cSens / denom) * 1000) / 10,
+        adap: Math.round((cAdap / denom) * 1000) / 10
+      };
+      const dept = getLeadDept(attr);
+      const origHvi = wExp * c.exposure + wSens * c.sensitivity + wAdap * c.adaptive_deficit;
+      const cellObj = { ...c, orig: c, origHvi, exposure: eff.e, sensitivity: eff.s, adaptive_deficit: eff.a, metrics: eff.metrics,
+                        droneStatus: eff.st, confidence: eff.conf, sigma: eff.sigma, hvi, attr, dept };
+      cellObj.budget = estimateHexBudget(cellObj, DATASETS[activeKey].res);
+      return cellObj;
+    }).sort((a, b) => b.hvi - a.hvi);
+
+    let maxAbsDelta = 0;
+    scoredCells.forEach((c, idx) => {
+      c.rank = idx + 1;
+      c.baselineRank = baseMap[c.h3] || c.rank;
+      c.rankDelta = c.baselineRank - c.rank;
+      if (Math.abs(c.rankDelta) > maxAbsDelta) maxAbsDelta = Math.abs(c.rankDelta);
+    });
+
+    const maxV = scoredCells[0].hvi;
+    const minV = scoredCells[scoredCells.length - 1].hvi;
+    const top15Cutoff = Math.max(1, Math.ceil(scoredCells.length * 0.15));
+    renderVersion += 1;
+
+    // Update Dynamic Min/Max Legend
+    const legLabel = document.getElementById('legend-label');
+    const legMin = document.getElementById('legend-min');
+    const legMax = document.getElementById('legend-max');
+    const legGrad = document.getElementById('legend-grad');
+    if (deltaMode) {
+      legLabel.textContent = 'Rank Δ';
+      legMin.textContent = `▼ -${maxAbsDelta}`;
+      legMax.textContent = `▲ +${maxAbsDelta}`;
+      legGrad.classList.add('delta');
+    } else {
+      legLabel.textContent = 'HVI';
+      legMin.textContent = minV.toFixed(3);
+      legMax.textContent = maxV.toFixed(3);
+      legGrad.classList.remove('delta');
+    }
+
+    const polyLayer = new deck.PolygonLayer({
+      id: 'hvi-direct-layer',
+      data: scoredCells,
+      pickable: true,
+      stroked: true,
+      filled: true,
+      extruded: render3D,
+      lineWidthMinPixels: 1,
+      elevationScale: 1800,
+      getPolygon: d => d.polygon,
+      getFillColor: d => {
+        const isDimmed = top15Only && d.rank > top15Cutoff && d.h3 !== selectedH3;
+        const alpha = isDimmed ? 26 : 212;
+        return deltaMode
+          ? deltaToColor(d.rankDelta, Math.max(maxAbsDelta, 1), alpha)
+          : hviToColor(d.hvi, minV, maxV, alpha);
+      },
+      getLineColor: d => {
+        if (d.h3 === selectedH3) return [255, 255, 255, 255];
+        if (top15Only && d.rank > top15Cutoff) return [15, 23, 35, 30];
+        return [15, 23, 35, 115];
+      },
+      getElevation: d => {
+        if (top15Only && d.rank > top15Cutoff && d.h3 !== selectedH3) return 0.02;
+        return d.hvi;
+      },
+      onHover: info => updateTooltip(info),
+      onClick: info => {
+        if (info.object) {
+          selectedH3 = info.object.h3;
+          renderInspector(selectedH3);
+          recomputeAndRender();
+        }
+      },
+      updateTriggers: {
+        getFillColor: [renderVersion, deltaMode, top15Only, selectedH3],
+        getLineColor: [selectedH3, top15Only],
+        getElevation: [renderVersion, render3D, top15Only, selectedH3]
+      }
+    });
+
+    const layers = [polyLayer];
+
+    const markerData = scoredCells.filter(d => d.droneStatus !== 'none');
+    if (markerData.length) {
+      layers.push(new deck.ScatterplotLayer({
+        id: 'drone-status-layer',
+        data: markerData,
+        pickable: false,
+        stroked: true,
+        filled: false,
+        radiusUnits: 'pixels',
+        getRadius: d => (d.h3 === selectedH3 ? 26 : 21),
+        lineWidthUnits: 'pixels',
+        getLineWidth: d => (d.droneStatus === 'deployed' ? 4 : 3),
+        getPosition: d => {
+          const z = render3D ? (((top15Only && d.rank > top15Cutoff && d.h3 !== selectedH3) ? 0.02 : d.hvi) * 1800 + 85) : 25;
+          return [d.center[0], d.center[1], z];
+        },
+        getLineColor: d => DRONE_COLORS[d.droneStatus],
+        updateTriggers: { getPosition: [renderVersion, render3D, top15Only, selectedH3], getLineColor: [renderVersion], getRadius: [selectedH3] }
+      }));
+    }
+
+    if (showDeptIcons) {
+      const iconData = top15Only
+        ? scoredCells.filter(d => d.rank <= top15Cutoff || d.h3 === selectedH3)
+        : scoredCells;
+
+      const iconLayer = new deck.IconLayer({
+        id: 'dept-symbol-layer',
+        data: iconData,
+        pickable: true,
+        billboard: true,
+        iconAtlas: DEPT_ICON_ATLAS,
+        iconMapping: DEPT_ICON_MAPPING,
+        getIcon: d => d.dept.key,
+        sizeUnits: 'pixels',
+        getSize: d => d.h3 === selectedH3 ? 34 : (d.rank <= top15Cutoff ? 24 : 15),
+        getPosition: d => {
+          const z = render3D
+            ? ((top15Only && d.rank > top15Cutoff && d.h3 !== selectedH3 ? 0.02 : d.hvi) * 1800 + 85)
+            : 25;
+          return [d.center[0], d.center[1], z];
+        },
+        onHover: info => updateTooltip(info),
+        onClick: info => {
+          if (info.object) {
+            selectedH3 = info.object.h3;
+            renderInspector(selectedH3);
+            recomputeAndRender();
+          }
+        },
+        updateTriggers: {
+          getIcon: [renderVersion],
+          getSize: [renderVersion, selectedH3, top15Only],
+          getPosition: [renderVersion, render3D, top15Only, selectedH3]
+        }
+      });
+      layers.push(iconLayer);
+    }
+
+    if (showFacilities) {
+      layers.push(new deck.ScatterplotLayer({
+        id: 'facility-layer',
+        data: DATASETS[activeKey].facilities || [],
+        pickable: false,
+        stroked: true,
+        filled: true,
+        radiusUnits: 'pixels',
+        getRadius: d => (d.kind === 'drone_base' ? 11 : 8),
+        lineWidthUnits: 'pixels',
+        getLineWidth: 2,
+        getPosition: d => [d.lng, d.lat, render3D ? 2200 : 30],
+        getFillColor: d => (d.kind === 'drone_base' ? [88, 166, 255, 235] : [255, 123, 114, 235]),
+        getLineColor: [255, 255, 255, 255],
+        updateTriggers: { getPosition: [render3D] }
+      }));
+    }
+    deckgl.setProps({ layers });
+    updateRankList();
+    renderDronePanel();
+    if (selectedH3) renderInspector(selectedH3);
+    document.getElementById('compute-ms').textContent = `${(performance.now() - t0).toFixed(1)} ms`;
+  }
+
+  function updateRankList() {
+    const el = document.getElementById('rank-list');
+    el.innerHTML = '';
+    scoredCells.slice(0, 15).forEach(c => {
+      const dFmt = formatDelta(c.rankDelta);
+      const item = document.createElement('div');
+      item.className = `rank-item${c.h3 === selectedH3 ? ' selected' : ''}`;
+      item.innerHTML = `
+        <span style="display:flex; align-items:center; gap:5px; overflow:hidden;">
+          <b style="color:var(--crimson); min-width:22px;">#${c.rank}</b>
+          <span title="${c.dept.name}">${c.dept.shortIcon}</span>
+          <span class="mono" style="color:var(--muted); font-size:10.5px; overflow:hidden; text-overflow:ellipsis;">${c.h3}</span>
+        </span>
+        <span style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
+          <span class="delta-badge ${dFmt.cls}">${dFmt.text}</span>
+          <span class="score-pill">${c.hvi.toFixed(2)}</span>
+        </span>
+      `;
+      item.onclick = () => {
+        selectedH3 = c.h3;
+        flyToCell(c);
+        renderInspector(c.h3);
+        recomputeAndRender();
+      };
+      el.appendChild(item);
+    });
+  }
+
+  function renderInspector(h3Id) {
+    const c = scoredCells.find(x => x.h3 === h3Id);
+    if (!c) return;
+    document.getElementById('inspector').classList.remove('hidden');
+    document.getElementById('insp-h3').textContent = c.h3;
+    document.getElementById('insp-rank').textContent = `Rank #${c.rank}`;
+    const dFmt = formatDelta(c.rankDelta);
+    const dEl = document.getElementById('insp-delta');
+    dEl.textContent = dFmt.text;
+    dEl.className = `delta-badge ${dFmt.cls}`;
+
+    // Lead Department Banner
+    const iconEl = document.getElementById('dept-icon');
+    iconEl.textContent = c.dept.emoji;
+    iconEl.style.borderColor = c.dept.color;
+    document.getElementById('dept-name').textContent = c.dept.name;
+    document.getElementById('dept-role').textContent = c.dept.role;
+    document.getElementById('dept-banner').style.borderColor = c.dept.color;
+
+    // Attribution bar & KPIs
+    document.getElementById('bar-exp').style.width = `${c.attr.exp}%`;
+    document.getElementById('bar-sens').style.width = `${c.attr.sens}%`;
+    document.getElementById('bar-adap').style.width = `${c.attr.adap}%`;
+    document.getElementById('pct-exp').textContent = Math.round(c.attr.exp);
+    document.getElementById('pct-sens').textContent = Math.round(c.attr.sens);
+    document.getElementById('pct-adap').textContent = Math.round(c.attr.adap);
+
+    document.getElementById('m-temp').textContent = `${c.metrics.summer_max_c ?? '—'}°C / ${c.metrics.tropical_nights ?? '—'}n`;
+    document.getElementById('m-svi').textContent = `${c.metrics.svi_percentile ?? '—'}%`;
+    document.getElementById('m-canopy').textContent = `${c.metrics.tree_canopy_pct ?? '—'}%`;
+    document.getElementById('m-imperv').textContent = `${c.metrics.impervious_pct ?? '—'}%`;
+    document.getElementById('b-emerg').textContent = fmtUSD(c.budget.emergencyTotal);
+    document.getElementById('b-cap').textContent = fmtUSD(c.budget.capitalTotal);
+
+    // Playbooks
+    const pb = buildPlaybooks(c);
+    document.getElementById('emerg-officials').innerHTML = pb.officials.map(t => `<li>${t}</li>`).join('');
+    document.getElementById('emerg-residents').innerHTML = pb.residents.map(t => `<li>${t}</li>`).join('');
+    document.getElementById('equity-badge').innerHTML =
+      `Balanced Baseline Rank: <b style="color:var(--text)">#${c.baselineRank}</b> → Current: <b style="color:var(--text)">#${c.rank}</b> (${dFmt.text})`;
+    document.getElementById('equity-list').innerHTML = pb.equity.map(t => `<li>${t}</li>`).join('');
+    renderDroneInspector(c);
+  }
+
+  function closeInspector() {
+    selectedH3 = null;
+    document.getElementById('inspector').classList.add('hidden');
+    recomputeAndRender();
+  }
+
+  function toggle3D() {
+    render3D = !render3D;
+    const btn = document.getElementById('btn-3d');
+    btn.textContent = `3D: ${render3D ? 'ON' : 'OFF'}`;
+    btn.classList.toggle('active', render3D);
+    recomputeAndRender();
+  }
+
+  function toggleDeptIcons() {
+    showDeptIcons = !showDeptIcons;
+    const btn = document.getElementById('btn-icons');
+    btn.textContent = `Dept Icons: ${showDeptIcons ? 'ON' : 'OFF'}`;
+    btn.classList.toggle('active-cyan', showDeptIcons);
+    recomputeAndRender();
+  }
+
+  function toggleDeltaMode() {
+    deltaMode = !deltaMode;
+    const btn = document.getElementById('btn-delta');
+    btn.textContent = `Delta Mode: ${deltaMode ? 'ON' : 'OFF'}`;
+    btn.classList.toggle('active-amber', deltaMode);
+    recomputeAndRender();
+  }
+
+  function toggleTop15() {
+    top15Only = !top15Only;
+    const btn = document.getElementById('btn-top15');
+    btn.textContent = `Top 15%: ${top15Only ? 'ON' : 'OFF'}`;
+    btn.classList.toggle('active-crimson', top15Only);
+    recomputeAndRender();
+  }
+
+  function toggleSidebar() {
+    sidebarCollapsed = !sidebarCollapsed;
+    document.getElementById('sidebar').classList.toggle('collapsed', sidebarCollapsed);
+    document.getElementById('sidebar-reopen').classList.toggle('visible', sidebarCollapsed);
+  }
+
+  function exportCSV() {
+    const wE = parseFloat(document.getElementById('slide-exp').value);
+    const wS = parseFloat(document.getElementById('slide-sens').value);
+    const wA = parseFloat(document.getElementById('slide-adap').value);
+    const header = [
+      'rank', 'baseline_rank', 'rank_delta', 'lead_department', 'h3', 'hvi',
+      'ecmwf_pct', 'svi_pct', 'osm_pct',
+      'summer_max_c', 'tropical_nights', 'svi_percentile', 'tree_canopy_pct', 'impervious_pct',
+      'est_emergency_usd', 'est_capital_usd', 'est_total_usd',
+      'slider_exp', 'slider_sens', 'slider_adap',
+      'drone_status', 'data_confidence', 'hvi_before_drone'
+    ];
+    const rows = scoredCells.map(c => [
+      c.rank, c.baselineRank, c.rankDelta, `"${c.dept.name}"`, c.h3, c.hvi.toFixed(4),
+      c.attr.exp, c.attr.sens, c.attr.adap,
+      c.metrics.summer_max_c ?? '', c.metrics.tropical_nights ?? '',
+      c.metrics.svi_percentile ?? '', c.metrics.tree_canopy_pct ?? '', c.metrics.impervious_pct ?? '',
+      c.budget.emergencyTotal, c.budget.capitalTotal, c.budget.total,
+      wE, wS, wA, c.droneStatus, c.confidence.toFixed(3), c.origHvi.toFixed(4)
+    ].join(','));
+    const csv = [header.join(','), ...rows].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `frankenstein_hvi_v7_${activeKey}_w${wE}-${wS}-${wA}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  function applyPreset(e, s, a) {
+    document.getElementById('slide-exp').value = e;
+    document.getElementById('slide-sens').value = s;
+    document.getElementById('slide-adap').value = a;
+    document.getElementById('val-exp').textContent = `${e}%`;
+    document.getElementById('val-sens').textContent = `${s}%`;
+    document.getElementById('val-adap').textContent = `${a}%`;
+    recomputeAndRender();
+  }
+
+
+  // ===================== Drone programme (v5) =====================
+  const DRONE_STATE = {};                    // activeKey -> { h3: 'requested' | 'surveyed' | 'deployed' }
+  const DRONE_LOG = [];
+  const DRONE_COLORS = { requested: [242, 204, 96, 255], surveyed: [88, 166, 255, 255], deployed: [126, 231, 135, 255] };
+
+  function dstate() { if (!DRONE_STATE[activeKey]) DRONE_STATE[activeKey] = {}; return DRONE_STATE[activeKey]; }
+  function statusOf(h3) { return dstate()[h3] || 'none'; }
+
+  // Values the map uses for a hexagon, given its drone status.
+  function effectiveFor(c) {
+    const st = statusOf(c.h3), d = c.drone;
+    if (d && st === 'deployed') {
+      return { st, e: d.post.exposure, s: d.post.sensitivity, a: d.post.adaptive_deficit, conf: d.post.confidence,
+               sigma: d.post.sigma, metrics: { ...c.metrics, ...d.survey.metrics, ...d.post.metrics } };
+    }
+    if (d && st === 'surveyed') {
+      return { st, e: d.survey.exposure, s: d.survey.sensitivity, a: d.survey.adaptive_deficit, conf: d.survey.confidence,
+               sigma: d.survey.sigma, metrics: { ...c.metrics, ...d.survey.metrics } };
+    }
+    return { st, e: c.exposure, s: c.sensitivity, a: c.adaptive_deficit, conf: d ? d.base_confidence : 0.3,
+             sigma: d ? d.base_sigma : null, metrics: c.metrics };
+  }
+
+  function droneLog(msg) {
+    DRONE_LOG.unshift(`${new Date().toLocaleTimeString()}  ${msg}`);
+    if (DRONE_LOG.length > 12) DRONE_LOG.pop();
+  }
+
+  function topUnsurveyed(n, wanted) {
+    return scoredCells.filter(c => c.drone && wanted.includes(statusOf(c.h3))).slice(0, n).map(c => c.h3);
+  }
+
+  function requestDroneDataFor(h3s, who) {
+    if (!h3s.length) { droneLog('Nothing to request: no un-surveyed hexagons left in that selection.'); recomputeAndRender(); return; }
+    const s = dstate();
+    h3s.forEach(h => { s[h] = 'requested'; });
+    droneLog(`${who} requested drone data for ${h3s.length} hexagon(s).`);
+    recomputeAndRender();
+    setTimeout(() => {                      // simulated flight time
+      h3s.forEach(h => { if (statusOf(h) === 'requested') dstate()[h] = 'surveyed'; });
+      droneLog(`Survey complete: ${h3s.length} hexagon(s) updated with drone-measured exposure and morphology.`);
+      recomputeAndRender();
+    }, 1200);
+  }
+
+  function requestDroneDataTopRegions() {
+    if (!authorize('request_survey')) return;
+    const n = parseInt(document.getElementById('drone-n').value, 10);
+    requestDroneDataFor(topUnsurveyed(n, ['none']), 'City officials');
+  }
+  function requestDroneDataSelected() {
+    if (!authorize('request_survey')) return;
+    if (selectedH3 && statusOf(selectedH3) === 'none') requestDroneDataFor([selectedH3], 'City officials');
+  }
+
+  function deployHealthDronesFor(h3s) {
+    const inRangeIds = h3s.filter(h => { const c = scoredCells.find(x => x.h3 === h); return !c || !c.drone || !c.drone.logistics || c.drone.logistics.in_range; });
+    if (inRangeIds.length < h3s.length) droneLog(`${h3s.length - inRangeIds.length} hexagon(s) are outside every drone base's range and were skipped.`);
+    h3s = inRangeIds;
+    if (!h3s.length) { droneLog('Health drones go to surveyed hexagons. Request drone data first.'); recomputeAndRender(); return; }
+    const s = dstate();
+    h3s.forEach(h => { s[h] = 'deployed'; });
+    droneLog(`Healthcare drones deployed to ${h3s.length} hexagon(s): social and readiness scores updated.`);
+    recomputeAndRender();
+  }
+  function deployHealthDrones() {
+    if (!authorize('deploy_health')) return;
+    const n = parseInt(document.getElementById('drone-n').value, 10);
+    deployHealthDronesFor(topUnsurveyed(n, ['surveyed']));
+  }
+  function deployHealthDronesSelected() {
+    if (!authorize('deploy_health')) return;
+    if (selectedH3 && statusOf(selectedH3) === 'surveyed') deployHealthDronesFor([selectedH3]);
+  }
+  function resetDroneData() {
+    if (!authorize('reset')) return;
+    DRONE_STATE[activeKey] = {};
+    DRONE_LOG.length = 0;
+    droneLog('Drone data reset to the modelled baseline.');
+    recomputeAndRender();
+  }
+
+  function fmtCmp(before, after, lowerIsBetter, digits) {
+    const d = after - before;
+    const cls = Math.abs(d) < 1e-9 ? 'neutral' : ((d < 0) === lowerIsBetter ? 'good' : 'bad');
+    return `<td>${before.toFixed(digits)}</td><td class="${cls}">${after.toFixed(digits)}</td>`;
+  }
+
+  function renderDroneInspector(c) {
+    const o = c.orig, st = c.droneStatus;
+    const chip = document.getElementById('drone-status-chip');
+    const labels = { none: 'not surveyed', requested: 'requested…', surveyed: 'surveyed', deployed: 'health drones deployed' };
+    chip.textContent = labels[st] || st;
+    chip.style.color = st === 'deployed' ? '#7ee787' : (st === 'surveyed' ? '#58a6ff' : (st === 'requested' ? '#f2cc60' : '#9ca3af'));
+    const baseConf = c.drone ? c.drone.base_confidence : 0.3;
+    const social0 = 100 * (1 - o.sensitivity), social1 = 100 * (1 - c.sensitivity);
+    const rows = [
+      ['Climate exposure', fmtCmp(o.exposure, c.exposure, true, 3)],
+      ['Social vulnerability (SVI)', fmtCmp(o.sensitivity, c.sensitivity, true, 3)],
+      ['Social score (100 = best)', fmtCmp(social0, social1, false, 1)],
+      ['Morphology / readiness deficit', fmtCmp(o.adaptive_deficit, c.adaptive_deficit, true, 3)],
+      ['HVI (current weights)', fmtCmp(c.origHvi, c.hvi, true, 3)],
+      ['Data confidence', fmtCmp(baseConf, c.confidence, false, 2)],
+    ];
+    document.getElementById('drone-cmp').innerHTML =
+      '<tr><th></th><th>Modelled</th><th>Now</th></tr>' + rows.map(r => `<tr><td style="font-family:inherit">${r[0]}</td>${r[1]}</tr>`).join('');
+    document.getElementById('btn-drone-hex').disabled = !(c.drone && st === 'none' && can('request_survey'));
+    document.getElementById('btn-health-hex').disabled = !(c.drone && st === 'surveyed' && can('deploy_health') && (!c.drone.logistics || c.drone.logistics.in_range));
+    const cost = c.drone ? c.drone.costs : null;
+    document.getElementById('drone-cost').textContent = cost
+      ? `Assumed cost: survey ${fmtUSD(cost.survey_usd)}, health drones ${fmtUSD(cost.health_usd)} (scenario assumption).` : '';
+
+    const lg = c.drone && c.drone.logistics;
+    document.getElementById('drone-logistics').textContent = lg
+      ? `Nearest drone base ${lg.base}: ${(lg.dist_m / 1000).toFixed(1)} km, about ${lg.eta_min} min flight. ${lg.in_range ? 'Within health-drone range.' : 'OUTSIDE health-drone range: deployment is blocked.'} Nearest clinic ${lg.clinic_m === null ? 'n/a' : (lg.clinic_m / 1000).toFixed(1) + ' km'} `
+      : '';
+    const ex = c.drone && c.drone.existing_uav;
+    document.getElementById('drone-existing').textContent = ex
+      ? `Existing UAV data here: ${ex.dataset}, flown ${ex.flown}, air ${ex.air_temp_c} C. ${ex.note}. Footprint approximate.` : '';
+  }
+
+
+  // ---- Crew org chart: permissions come from the Relate graph (Role -[:MAY]-> Action), embedded as a matrix ----
+  const PERMISSIONS = DATASETS[Object.keys(DATASETS)[0]].permissions || {};
+  const ROLE_LABELS = {
+    programme_director: 'Programme director (all actions)', city_official: 'City official (request surveys)',
+    health_operator: 'Health-drone operator (deploy)', analyst: 'Analyst (view, export)', resident: 'Resident (view only)'
+  };
+  let showFacilities = false;
+
+  function currentRole() { const el = document.getElementById('role-select'); return el ? el.value : null; }
+  function can(action) {
+    const r = currentRole();
+    if (!r || !Object.keys(PERMISSIONS).length) return true;      // no matrix embedded: do not block
+    return !!(PERMISSIONS[r] && PERMISSIONS[r][action]);
+  }
+  function authorize(action) {
+    if (can(action)) return true;
+    droneLog(`Role "${currentRole()}" is not permitted to ${action}. Change "Acting as" in the Drone Programme panel.`);
+    recomputeAndRender();
+    return false;
+  }
+  function onRoleChange() { droneLog(`Now acting as ${currentRole()}.`); recomputeAndRender(); }
+  (function initRoles() {
+    const el = document.getElementById('role-select');
+    const roles = Object.keys(PERMISSIONS);
+    roles.forEach(r => { const o = document.createElement('option'); o.value = r; o.textContent = ROLE_LABELS[r] || r; el.appendChild(o); });
+    if (roles.includes('programme_director')) el.value = 'programme_director';
+  })();
+
+  function toggleFacilities() {
+    showFacilities = !showFacilities;
+    const btn = document.getElementById('btn-fac');
+    btn.textContent = `Bases & Clinics: ${showFacilities ? 'ON' : 'OFF'}`;
+    btn.classList.toggle('active-cyan', showFacilities);
+    recomputeAndRender();
+  }
+
+  function renderDronePanel() {
+    const aff = scoredCells.filter(c => c.droneStatus === 'surveyed' || c.droneStatus === 'deployed');
+    const dep = scoredCells.filter(c => c.droneStatus === 'deployed');
+    const mean = (xs) => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
+    const allConf = mean(scoredCells.map(c => c.confidence));
+    const base = mean(scoredCells.map(c => c.drone ? c.drone.base_confidence : 0.3));
+    const hviB = mean(aff.map(c => c.origHvi)), hviA = mean(aff.map(c => c.hvi));
+    const socB = mean(dep.map(c => 100 * (1 - c.orig.sensitivity))), socA = mean(dep.map(c => 100 * (1 - c.sensitivity)));
+    const f = (x, d) => x === null ? '—' : x.toFixed(d);
+    const lowConf = scoredCells.filter(c => c.confidence < 0.6).length;
+    const inRangeN = scoredCells.filter(c => c.drone && c.drone.logistics && c.drone.logistics.in_range).length;
+    document.getElementById('drone-kpis').innerHTML = `
+      <div class="drone-kpi"><div class="l">Surveyed / deployed</div><div class="v">${aff.length} / ${dep.length}</div></div>
+      <div class="drone-kpi"><div class="l">Map data confidence</div><div class="v">${f(base, 2)} → <span class="good">${f(allConf, 2)}</span></div></div>
+      <div class="drone-kpi"><div class="l">Mean HVI (surveyed)</div><div class="v">${f(hviB, 3)} → ${f(hviA, 3)}</div></div>
+      <div class="drone-kpi"><div class="l">Low-confidence hexagons (&lt;0.6)</div><div class="v">${lowConf} / ${scoredCells.length}</div></div>
+      <div class="drone-kpi"><div class="l">Within drone-base range</div><div class="v">${inRangeN} / ${scoredCells.length}</div></div>
+      <div class="drone-kpi"><div class="l">Social score (deployed)</div><div class="v">${f(socB, 1)} → <span class="good">${f(socA, 1)}</span></div></div>`;
+    document.getElementById('drone-log').innerHTML = DRONE_LOG.map(x => `<div>${x}</div>`).join('');
+  }
+  const sel = document.getElementById('dataset-select');
+  Object.entries(DATASETS).forEach(([k, v]) => {
+    const opt = document.createElement('option');
+    opt.value = k;
+    opt.textContent = v.label;
+    sel.appendChild(opt);
+  });
+  sel.addEventListener('change', () => {
+    activeKey = sel.value;
+    selectedH3 = null;
+    const b = DATASETS[activeKey].bbox;
+    deckgl.setProps({
+      initialViewState: {
+        longitude: (b[0] + b[2]) / 2,
+        latitude: (b[1] + b[3]) / 2,
+        zoom: DATASETS[activeKey].res === 8 ? 11.4 : 12.4,
+        pitch: render3D ? 42 : 0,
+        transitionDuration: 700,
+        _ts: Date.now()
+      }
+    });
+    recomputeAndRender();
+    if (scoredCells.length) {
+      selectedH3 = scoredCells[0].h3;
+      renderInspector(selectedH3);
+      recomputeAndRender();
+    }
+  });
+
+  ['exp', 'sens', 'adap'].forEach(k => {
+    document.getElementById(`slide-${k}`).addEventListener('input', e => {
+      document.getElementById(`val-${k}`).textContent = `${e.target.value}%`;
+      recomputeAndRender();
+    });
+  });
+
+  // Initial render + auto-open Rank #1 Neighborhood Playbook so action sections are immediately visible
+  recomputeAndRender();
+  if (scoredCells.length) {
+    selectedH3 = scoredCells[0].h3;
+    renderInspector(selectedH3);
+    recomputeAndRender();
+  }
+</script>
+</body>
+</html>

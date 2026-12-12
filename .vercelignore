@@ -1,0 +1,9 @@
+# Files Vercel does not need to upload. data/programme.json and public/ MUST be uploaded.
+.venv/
+**/__pycache__/
+.pytest_cache/
+tests/
+scripts/
+data/fmi_cache/
+data/*.rl
+*.ipynb
