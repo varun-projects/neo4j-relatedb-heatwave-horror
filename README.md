@@ -4,6 +4,22 @@ The v7 Colab notebook (`../gis-kirokween-linked-to-uav/frankenstein_hvi_integrat
 - **What it covers:** Karlsruhe heat vulnerability on H3 hexagons, a city drone programme, and agent memory in Relate DB.
 - **Web side:** a static 3D map plus a FastAPI JSON API, deployable to Vercel.
 
+**Live deployment:** https://neo4j-relatedb-heatwave-horror2.vercel.app/
+
+| Page | URL |
+|---|---|
+| 3D map | https://neo4j-relatedb-heatwave-horror2.vercel.app/ |
+| API health | https://neo4j-relatedb-heatwave-horror2.vercel.app/api/health |
+| Top hexagons (re-weighted HVI) | https://neo4j-relatedb-heatwave-horror2.vercel.app/api/score?exposure=0.8&sensitivity=0.1&adaptive=0.1&top=5 |
+| Relate graph counts | https://neo4j-relatedb-heatwave-horror2.vercel.app/api/graph/counts |
+| Check report | https://neo4j-relatedb-heatwave-horror2.vercel.app/report.json |
+| Interactive API docs | https://neo4j-relatedb-heatwave-horror2.vercel.app/docs |
+
+> **Status when this was added:** the map at `/` loads. `/api/health` and `/docs` returned **HTTP 404**, which means the Python function
+> is not part of this deployment and only the static `public/` folder is being served. Likely fix: in the Vercel project, open
+> Settings > Build and Deployment and set **Framework Preset** to **FastAPI**. Keep the Root Directory at the repository root, leave the
+> build command and output directory empty, then redeploy. See [DEPLOY_VERCEL.md](DEPLOY_VERCEL.md), section 6.
+
 Deployment steps are in **[DEPLOY_VERCEL.md](DEPLOY_VERCEL.md)**.
 
 > **Status:** written but not run end to end. The shell on the machine where this was written failed during testing, and fastapi, pytest and relate-db were not installed there.
